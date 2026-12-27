@@ -39,8 +39,9 @@ def capcalera(font):
 
 def xifra(parells):
     """Xifra parells (font, destí) amb la mateixa clau i sal, perquè l'aparell la recordi per a totes."""
-    salt = os.urandom(16)
-    k = AESGCM(deriva(clau(), salt, ITER))
+    c = clau()
+    salt = sal_actual(parells[0][1], c) or os.urandom(16)
+    k = AESGCM(deriva(c, salt, ITER))
     for src, dst in parells:
         font = open(src, encoding="utf-8").read()
         if 'id="qv-x"' in font:
@@ -49,6 +50,18 @@ def xifra(parells):
         paq = json.dumps({"s": b64(salt), "i": b64(iv), "n": ITER, "c": b64(k.encrypt(iv, font.encode(), None))})
         out = PORTA.replace("@@HEAD@@", capcalera(font)).replace("@@DADES@@", html.escape(paq, quote=False))
         open(dst, "w", encoding="utf-8").write(out)
+
+
+def sal_actual(dst, c):
+    """La sal ja publicada, si la clau és la mateixa: així els aparells que la recorden no l'han de tornar a escriure."""
+    try:
+        m = re.search(r'<script type="application/json" id="qv-x">(.*?)</script>', open(dst, encoding="utf-8").read(), re.S)
+        p = json.loads(html.unescape(m.group(1)))
+        d = lambda k: base64.b64decode(p[k])
+        AESGCM(deriva(c, d("s"), p["n"])).decrypt(d("i"), d("c"), None)
+        return d("s") if p["n"] == ITER else None
+    except Exception:
+        return None
 
 
 def desxifra(src):
