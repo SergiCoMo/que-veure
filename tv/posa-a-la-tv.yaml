@@ -1,0 +1,81 @@
+blueprint:
+  name: "Què veure: posa-ho a la TV"
+  description: >-
+    Obre a la tele el títol que es toca a la pàgina Què veure.
+    Cal tenir la tele afegida amb la integració Android TV Remote.
+  domain: automation
+  source_url: https://github.com/SergiCoMo/que-veure/blob/main/tv/posa-a-la-tv.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    tele:
+      name: Tele
+      description: L'entitat «remote» de la tele.
+      selector:
+        entity:
+          filter:
+            - integration: androidtv_remote
+              domain: remote
+    clau:
+      name: Clau
+      description: Enganxa la clau que t'ha donat la pàgina de configuració. És secreta.
+      selector:
+        text:
+    despertador:
+      name: Botó per despertar la tele (opcional)
+      description: >-
+        Un botó de Wake on LAN. Serveix per a les teles que, apagades, desapareixen de la xarxa.
+      default: []
+      selector:
+        entity:
+          filter:
+            - domain: button
+
+mode: restart
+max_exceeded: silent
+
+triggers:
+  - trigger: webhook
+    webhook_id: !input clau
+    allowed_methods:
+      - POST
+    # Amb Tailscale, el mòbil no sempre compta com a xarxa local.
+    local_only: false
+
+variables:
+  tele: !input tele
+  despertador: !input despertador
+  activity: "{{ trigger.data.activity | default('', true) | string }}"
+
+# Només accepta enllaços de les plataformes de la llista.
+conditions:
+  - condition: template
+    value_template: >-
+      {{ activity is match('(https://www\.netflix\.com/title/\d+\?source=30|https://app\.primevideo\.com/detail(\?gti=[\w.-]+|/\w+)|https://www\.disneyplus\.com/[\w/-]+|https://play\.hbomax\.com/[\w/-]+|stremio:///detail/(movie|series)/[\w/]+)$') }}
+
+actions:
+  - if:
+      - condition: template
+        value_template: "{{ is_state(tele, 'unavailable') and despertador | length > 0 }}"
+    then:
+      - action: button.press
+        target:
+          entity_id: !input despertador
+  - wait_template: "{{ not is_state(tele, 'unavailable') }}"
+    timeout: "00:00:30"
+    continue_on_timeout: false
+  - if:
+      - condition: template
+        value_template: "{{ not is_state(tele, 'on') }}"
+    then:
+      - action: remote.turn_on
+        target:
+          entity_id: !input tele
+      - wait_template: "{{ is_state(tele, 'on') }}"
+        timeout: "00:00:20"
+      - delay: "00:00:04"
+  - action: remote.turn_on
+    target:
+      entity_id: !input tele
+    data:
+      activity: "{{ activity }}"
