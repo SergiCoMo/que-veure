@@ -51,7 +51,7 @@ variables:
 conditions:
   - condition: template
     value_template: >-
-      {{ activity is match('(https://www\.netflix\.com/title/\d+\?source=30|https://app\.primevideo\.com/detail(\?gti=[\w.-]+|/\w+)|https://www\.disneyplus\.com/[\w/-]+|https://play\.hbomax\.com/[\w/-]+|stremio:///detail/(movie|series)/[\w/]+)$') }}
+      {{ activity is match('(https://www\.netflix\.com/title/\d+\?source=30|https://app\.primevideo\.com/detail(\?gti=[\w.-]+|/\w+)|https://www\.disneyplus\.com/[\w/-]+|https://play\.hbomax\.com/[\w/-]+|stremio:///detail/(movie|series)/[\w/]+|filmin://)$') }}
 
 actions:
   - if:
